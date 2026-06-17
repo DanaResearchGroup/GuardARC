@@ -1,0 +1,26 @@
+# GuardARC always-on guard loop, as a per-user systemd unit.
+#
+#   cp deploy/guardarc.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now guardarc
+#
+# Note: signalling other processes and the nft rate-cap require root. Run the
+# guard with the privileges your enforcement actions need (e.g. a polkit rule or
+# a root-level system unit) — this --user template is the lightweight default for
+# monitoring + alerting; see docs for the privileged deployment.
+
+[Unit]
+Description=GuardARC outgoing-SSH guardrail
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/guardarc run
+Restart=on-failure
+RestartSec=10
+# Keep the guard itself featherweight.
+Nice=5
+
+[Install]
+WantedBy=default.target

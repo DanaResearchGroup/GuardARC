@@ -1,0 +1,19 @@
+[run]
+branch = True
+source = guardarc
+omit =
+    test_*.py
+    */tests/*
+    */docs/*
+    */devtools/*
+
+[report]
+show_missing = True
+exclude_lines =
+    pragma: no cover
+    raise NotImplementedError
+    if __name__ == .__main__.:
+    def __repr__
+
+[html]
+directory = testing/coverage

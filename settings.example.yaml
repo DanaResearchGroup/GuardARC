@@ -1,0 +1,52 @@
+# GuardARC settings (YAML).
+#
+# Copy to your config location and edit. Default search path:
+#   $GUARDARC_CONFIG  ->  ~/.config/guardarc/settings.yaml
+#
+# Reload without downtime:  `guardarc reload`  (sends SIGHUP).
+#   - The file is VALIDATED first; if it's invalid the running settings are kept
+#     and you get a Slack alert. A fat-fingered edit never takes the guard down.
+#   - Reload is PER-SERVER granular: adding a server starts its watch + nft rule,
+#     removing one tears them down, changed thresholds apply in place, and any
+#     in-flight enforcement (a frozen PID mid-cooldown) is preserved.
+#
+# YAML (data, not code) is deliberate: GuardARC runs as root, so it must never
+# execute a settings file. To pull servers from ARC, seed once at generation time
+# (`guardarc seed-from-arc`) -- the live daemon never imports ARC's settings.py.
+
+# --- global ---
+poll_interval_sec: 30            # how often the Bully Guard samples `ss`
+slack_helper: /home/alon/.claude/bin/cc-slack-post.py
+default_action: freeze+teardown  # alert | freeze | freeze+teardown
+
+# Cooperative broker (Unix socket). Accounting is reconciled against `ss` ground
+# truth, so a crashed client can never leak the budget; acquire/release are hints.
+broker_socket: $XDG_RUNTIME_DIR/guardarc.sock
+broker_acquire_timeout_sec: 60   # how long a client blocks waiting for a slot
+broker_pending_ttl_sec: 30       # granted-but-not-yet-connected lease lifetime
+
+# --- per-server (defaults below sized for ~10 ARC sessions at peak; override freely) ---
+servers:
+  - name: zeus
+    host: zeus.technion.ac.il    # resolved to IP for `ss` matching
+    port: 22
+    action: freeze+teardown      # overrides default_action for this server
+
+    # Bully Guard thresholds
+    per_pid_hard_cap: 8          # one PID holding >8 ESTAB to this server -> offender
+    per_pid_burst: 5             # ...or +5 new conns within per_pid_burst_window_sec
+    per_pid_burst_window_sec: 10
+    total_soft_cap: 30           # warn-only (Slack), no action
+    total_hard_cap: 50           # act: freeze top contributors until under cap
+    safe_floor: 2                # `ss --kill` excess sockets down to this many
+    cooldown_sec: 120            # wait this long before SIGCONT
+
+    # Standing nft rate-cap (kernel, always-on)
+    nft_enabled: true
+    nft_rate_per_sec: 10         # new conns/sec to :port (>= sshd MaxStartups ~10)
+    nft_burst: 20                # burst allowance (covers synchronized pool startup)
+
+    # Cooperative broker (shared concurrency budget across all cooperating clients)
+    broker_enabled: true
+    broker_budget: 20            # < total_hard_cap, so clients self-limit first
+                                 # (10 instances -> ~2 conns each = healthy)

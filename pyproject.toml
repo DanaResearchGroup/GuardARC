@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "GuardARC"
+dynamic = ["version"]
+description = "Host-level guardrail against outgoing-SSH connection leaks to shared clusters."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Dana Research Group, Technion" }]
+keywords = ["ssh", "guardrail", "hpc", "nftables", "monitoring", "arc"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: System :: Networking :: Monitoring",
+]
+# Intentionally dependency-light: the guard's hot path uses only the stdlib + the
+# system `ss`/`nft` CLIs, so it can never itself become a load source.
+dependencies = ["pyyaml"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "ruff"]
+docs = ["sphinx", "sphinx-rtd-theme"]
+
+[project.urls]
+Homepage = "https://github.com/DanaResearchGroup/GuardARC"
+Issues = "https://github.com/DanaResearchGroup/GuardARC/issues"
+
+[project.scripts]
+guardarc = "guardarc.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "guardarc.common.VERSION" }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["guardarc*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -vv"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+# Sensible, not punishing: pyflakes, pycodestyle, isort, pyupgrade, bugbear.
+select = ["E", "F", "I", "UP", "B", "W"]
+ignore = ["E501"]  # line length handled by formatter; docstrings can run long
+
+[tool.ruff.lint.isort]
+known-first-party = ["guardarc"]
